@@ -80,7 +80,7 @@ body{background:#14161a}:root{--color-bg:#14161a;--color-panel:#1e2127;--cds-sur
  </div>
  <div class="grid">
   <div class="card"><h2>Specific gravity by origin</h2><p class="note" id="note-sg"></p><div class="ch" id="ch-sg" data-source="reports"></div></div>
-  <div class="card"><h2>Bruise free and US #1 by origin</h2><p class="note" id="note-bf"></p><div class="ch" id="ch-bf" data-source="reports"></div></div>
+  <div class="card"><h2>Bruise free, US #1 and tare by origin</h2><p class="note" id="note-bf"></p><div class="ch" id="ch-bf" data-source="reports"></div></div>
  </div>
  <div class="card" style="margin-bottom:var(--cds-gap-md)" id="sec-reports">
   <h2>Inspection reports</h2><p class="note">One row per Simplot report. Click a column to sort; click a row to summarize that report. Red = flagged value.</p>
@@ -159,11 +159,11 @@ function labelW(texts){const s=document.createElementNS('http://www.w3.org/2000/
 function pickOrigin(v){sel=(sel&&sel.kind==='dim'&&sel.dim==='origin'&&sel.val===v)?null:{kind:'dim',dim:'origin',val:v};draw();}
 function hchart(box,rows,series,ref,dom,fmt){
  box.replaceChildren();if(!rows.length)return;
- const W=box.clientWidth||320,rowH=series.length>1?34:26,H=rows.length*rowH+28,names=rows.map(r=>r.origin);
+ const W=box.clientWidth||320,rowH=series.length>2?46:series.length>1?34:26,H=rows.length*rowH+28,names=rows.map(r=>r.origin);
  const ml=Math.min(W*0.4,labelW(names)),sc=d3.scaleLinear(dom,[ml,W-16]);
  const lg=d3.select(box).append('div').attr('class','lg');
  const sw=(c,t)=>{const i=lg.append('span').attr('class','lgi');i.append('span').attr('class','sw').style('background',c);i.append('span').text(t);};
- series.forEach((s,j)=>sw(j?'var(--cds-chart-muted)':dash.colors[0],s.n));
+ series.forEach((s,j)=>sw(s.c||(j?'var(--cds-chart-muted)':dash.colors[0]),s.n));
  if(series.some(s=>s.flag))sw('var(--cds-chart-status-critical)',series.length>1?`${series[0].n} below flag threshold`:`${series[0].n} flagged`);
  const svg=d3.select(box).append('svg').attr('width','100%').attr('viewBox',`0 0 ${W} ${H}`);
  const y=d3.scaleBand(names.map((n,i)=>i),[0,rows.length*rowH]).padding(.25);
@@ -175,7 +175,7 @@ function hchart(box,rows,series,ref,dom,fmt){
   const lab=svg.append('text').attr('class','bclk').attr('x',ml-6).attr('y',y(i)+y.bandwidth()/2+4).attr('text-anchor','end').style('font-weight',isSel?'600':null).text(r.origin);
   lab.on('click',()=>pickOrigin(r.origin));
   series.forEach((s,j)=>{const bh=y.bandwidth()/series.length,v=r[s.k]==null?dom[0]:r[s.k],flag=s.flag&&r[s.k]!=null&&s.flag(v);
-   const rect=svg.append('rect').attr('class','bclk').attr('x',ml).attr('y',y(i)+j*bh).attr('height',bh-2).attr('width',Math.max(0,sc(Math.max(v,dom[0]))-ml)).attr('rx',3).style('fill',flag?'var(--cds-chart-status-critical)':(j?'var(--cds-chart-muted)':dash.colors[0]));
+   const rect=svg.append('rect').attr('class','bclk').attr('x',ml).attr('y',y(i)+j*bh).attr('height',bh-2).attr('width',Math.max(0,sc(Math.max(v,dom[0]))-ml)).attr('rx',3).style('fill',flag?'var(--cds-chart-status-critical)':(s.c||(j?'var(--cds-chart-muted)':dash.colors[0])));
    rect.on('click',()=>pickOrigin(r.origin));
    tooltip(rect.node(),`${r.origin} (${r.n_reports} report${r.n_reports===1?'':'s'}) — ${s.n}: ${r[s.k]==null?'no data':fmt(v)}. Click to summarize.`);});
  });
@@ -232,9 +232,9 @@ function draw(){
  const org=by('origin',rows);
  const sgRows=org.filter(r=>r.sg!=null).sort((a,b)=>a.sg-b.sg),bfRows=org.filter(r=>r.bruise_free_pct!=null).sort((a,b)=>a.bruise_free_pct-b.bruise_free_pct);
  $('#note-sg').textContent=`Lowest ${Math.min(12,sgRows.length)} of ${sgRows.length} origins, weighted by sample lb. Dashed line = 1.075. Click a bar to summarize it.`;
- $('#note-bf').textContent=`Lowest ${Math.min(12,bfRows.length)} of ${bfRows.length} origins by bruise free, weighted by sample lb. % of after-peel sample. Blue = bruise free %, grey = US #1 %, red = bruise free below 50%. Dashed line = 50%. Click a bar to summarize it.`;
+ $('#note-bf').textContent=`Lowest ${Math.min(12,bfRows.length)} of ${bfRows.length} origins by bruise free, weighted by sample lb. % of after-peel sample. Blue = bruise free %, grey = US #1 %, orange = tare % (grading sample), red = bruise free below 50%. Dashed line = 50%. Click a bar to summarize it.`;
  hchart($('#ch-sg'),sgRows.slice(0,12),[{k:'sg',n:'SG',flag:T.sg}],1.075,[1.06,1.1],d3.format('.3f'));
- hchart($('#ch-bf'),bfRows.slice(0,12),[{k:'bruise_free_pct',n:'Bruise free %',flag:T.bruise_free_pct},{k:'us1_pct',n:'US #1 %'}],50,[0,100],x=>x+'%');
+ hchart($('#ch-bf'),bfRows.slice(0,12),[{k:'bruise_free_pct',n:'Bruise free %',flag:T.bruise_free_pct},{k:'us1_pct',n:'US #1 %'},{k:'tare_pct',n:'Tare %',c:'#d9822b'}],50,[0,100],x=>x+'%');
  // reports table
  const tb=$('#tbl-reports').tBodies[0];tb.replaceChildren();
  rows.slice().sort((a,b)=>{const x=sortVal(a,sortKey),y=sortVal(b,sortKey);return (x>y?1:x<y?-1:0)*sortDir;}).forEach(r=>{const tr=document.createElement('tr');tr.dataset.key=r.doc;tr.className='clk'+(sel&&sel.kind==='doc'&&sel.val===r.doc?' sel':'');
